@@ -345,7 +345,7 @@
 </div>
 
 <script>
-  const SHEET_URL = 'https://script.google.com/macros/s/AKfycbxFMtvNZkCek0RuyJSwcqesR2YndW8y0pDmRLsqXJIsabWTUhzy0SNI-_lJyj-yzpVQ/exec';
+  const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbx9XG9UV0zSk8Qnjs1TijjXCj8_S3ckgLpfkZ4TcIGWS8xLRArSqGNoQrgCY4Juk9mdfg/exec';
 
   function calcPerc() {
     const conv = parseFloat(document.getElementById('conv').value) || 0;
@@ -392,46 +392,23 @@
     document.getElementById('resultado-bloco').className = 'resultado-bloco';
     clearStrips();
 
-    const prompt = `Você é uma especialista em educação e análise de reuniões escolares do programa Família e Escola. Analise a pauta da reunião abaixo e responda SOMENTE em JSON válido, sem texto fora do JSON, sem marcadores markdown.
-
-Dados da reunião:
-- Escola: ${escola || 'não informada'}
-- Mediadora: ${mediadora || 'não informada'}
-- Data da reunião: ${dataReuniao || 'não informada'}
-- Famílias convocadas: ${conv}
-- Famílias presentes: ${pres}
-- Percentual de participação: ${perc}
-
-Pauta da reunião:
-"""
-${texto}
-"""
-
-Responda com este JSON exato:
-{
-  "tipo_acao": "Parágrafo identificando o(s) tipo(s) de ação (informativa, formativa, escuta, corresponsabilização) com justificativa baseada no texto da ata e descrição dos objetivos encontrados.",
-  "qualidade": "Parágrafo avaliando a qualidade do registro e da ação: clareza dos objetivos, diversidade de famílias contempladas, profundidade da ação, se vai além do informativo.",
-  "encaminhamentos": "Parágrafo descrevendo os encaminhamentos pedagógicos identificados e os compromissos assumidos pelas famílias, ou ausência deles.",
-  "recomendacoes": "Parágrafo com pontos de atenção concretos e recomendações práticas que a mediadora deve orientar a escola a adotar nas próximas reuniões.",
-  "sintese_api": "Texto conciso (3 a 5 linhas) pronto para inserção no formulário do API, articulando: participação quantitativa, tipo de ação, qualidade e principais encaminhamentos."
-}`;
-
     let parsed = null;
 
     try {
-      const resp = await fetch('https://api.anthropic.com/v1/messages', {
+      const respSalvar = await fetch(SCRIPT_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          model: 'claude-sonnet-4-20250514',
-          max_tokens: 1000,
-          messages: [{ role: 'user', content: prompt }]
+          action: 'analisar',
+          escola, mediadora, dataReuniao, dataAnalise,
+          convocadas: conv, presentes: pres, percentual: perc,
+          texto
         })
       });
-      const data  = await resp.json();
-      const raw   = data.content.map(i => i.text || '').join('');
-      const clean = raw.replace(/```json|```/g, '').trim();
-      parsed = JSON.parse(clean);
+
+      const data  = await respSalvar.json();
+      if (!data.ok) throw new Error('Erro retornado pelo script');
+      parsed = data.resultado;
 
       document.getElementById('res-escola-label').textContent =
         escola ? escola + (dataReuniao ? ' · ' + dataReuniao : '') : '';
@@ -454,7 +431,7 @@ Responda com este JSON exato:
       });
 
     } catch (err) {
-      alert('Ocorreu um erro ao analisar a ata. Verifique sua conexão com a internet e tente novamente.');
+      alert('Ocorreu um erro ao analisar a pauta. Verifique sua conexão com a internet e tente novamente.');
     } finally {
       btn.disabled = false;
       btn.innerHTML = `<svg width="18" height="18" viewBox="0 0 18 18" fill="none"><circle cx="9" cy="9" r="7.5" stroke="rgba(255,255,255,0.6)" stroke-width="1.2"/><path d="M6 9l2.5 2.5 4.5-5" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg> Analisar ata com IA`;
@@ -465,11 +442,11 @@ Responda com este JSON exato:
   async function salvarNaPlanilha(dados) {
     document.getElementById('strip-enviando').className = 'strip strip-enviando visivel';
     try {
-      await fetch(SHEET_URL, {
+      await fetch(SCRIPT_URL, {
         method: 'POST',
         mode: 'no-cors',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(dados)
+        body: JSON.stringify({ action: 'salvar', ...dados })
       });
       document.getElementById('strip-enviando').className = 'strip strip-enviando';
       document.getElementById('strip-ok').className       = 'strip strip-ok visivel';
